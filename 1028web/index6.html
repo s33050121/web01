@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html>
+<body>
+
+<h1>資三甲 郭峻佑</h1>
+
+<script>
+function light(sw) {
+  var pic;
+  if (sw == 1) {
+    pic = "pic_bulboff(2).gif";  // sw 為 1 時切換為開燈圖片
+  } else {
+    pic = "pic_bulboff(1).gif"; // sw 為 0 時切換為關燈圖片[cite: 1, 4]
+  }
+  document.getElementById('myImage').src = pic;
+}
+</script>
+
+<img id="myImage" src="pic_bulboff(1).gif" width="100" height="180">
+
+<p>
+  <!-- 按鈕 1：傳入 1 代表開燈 -->
+  <button type="button" onclick="light(1)">開燈</button>
+  
+  <!-- 按鈕 2：傳入 0 代表關燈 -->
+  <button type="button" onclick="light(0)">關燈</button>
+</p>
+
+</body>
+</html>
