@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>3位數 1A2B 猜數字大師</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      font-family: 'Segoe UI', 'Microsoft JhengHei', sans-serif;
+    }
+
+    body {
+      background-color: #f4f7fa;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+      margin: 0;
+      padding: 20px;
+    }
+
+    .game-container {
+      background: #ffffff;
+      padding: 32px 28px;
+      border-radius: 16px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.06);
+      width: 100%;
+      max-width: 440px;
+      text-align: center;
+    }
+
+    h1 {
+      margin: 0 0 10px 0;
+      color: #111827;
+      font-size: 1.65rem;
+      font-weight: 800;
+    }
+
+    .subtitle {
+      color: #6b7280;
+      font-size: 0.95rem;
+      margin: 0 0 22px 0;
+    }
+
+    .input-group {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+
+    input {
+      flex: 1;
+      padding: 12px;
+      font-size: 1.1rem;
+      text-align: center;
+      border: 1.5px solid #d1d5db;
+      border-radius: 8px;
+      outline: none;
+      color: #1f2937;
+      transition: border-color 0.2s;
+    }
+
+    input::placeholder {
+      color: #9ca3af;
+    }
+
+    input:focus {
+      border-color: #1d6ce0;
+    }
+
+    #submitBtn {
+      padding: 12px 22px;
+      font-size: 1.05rem;
+      font-weight: bold;
+      background-color: #1565d8;
+      color: white;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: background-color 0.2s;
+    }
+
+    #submitBtn:hover {
+      background-color: #1052b5;
+    }
+
+    .message {
+      margin: 12px 0;
+      font-weight: bold;
+      font-size: 1rem;
+      color: #374151;
+      min-height: 24px;
+    }
+
+    .message.success {
+      color: #10b981;
+    }
+
+    .divider {
+      border: none;
+      border-top: 1px solid #f1f5f9;
+      margin: 16px 0;
+    }
+
+    .history-container {
+      text-align: left;
+    }
+
+    .history-container h3 {
+      margin: 0 0 12px 0;
+      font-size: 1rem;
+      color: #374151;
+    }
+
+    ul {
+      list-style: none;
+      padding: 0;
+      margin: 0;
+      max-height: 220px;
+      overflow-y: auto;
+      padding-right: 4px;
+    }
+
+    li {
+      padding: 12px 16px;
+      background: #f1f5f9;
+      margin-bottom: 10px;
+      border-radius: 8px;
+      border-left: 5px solid #94a3b8;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-weight: bold;
+      color: #1e293b;
+    }
+
+    .badge {
+      background: #e2e8f0;
+      color: #334155;
+      padding: 4px 12px;
+      border-radius: 6px;
+      font-size: 0.9rem;
+    }
+
+    li.win {
+      background: #ecfdf5;
+      border-left-color: #10b981;
+    }
+
+    li.win .badge {
+      background: #d1fae5;
+      color: #059669;
+    }
+
+    .restart-btn {
+      width: 100%;
+      margin-top: 16px;
+      padding: 13px;
+      font-size: 1rem;
+      font-weight: bold;
+      background-color: #e2e8f0;
+      color: #334155;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: background-color 0.2s;
+    }
+
+    .restart-btn:hover {
+      background-color: #cbd5e1;
+    }
+  </style>
+</head>
+<body>
+  <div class="game-container">
+    <h1>資三甲黃子魚~猜數字遊戲</h1>
+    <p class="subtitle">請猜 3 個不重複的數字（0-9）</p>
+    
+    <div class="input-group">
+      <input type="text" id="userGuess" maxlength="3" placeholder="輸入 3 位數" autocomplete="off">
+      <button id="submitBtn">猜測</button>
+    </div>
+
+    <div id="message" class="message">遊戲開始！請輸入數字。</div>
+    <hr class="divider">
+
+    <div class="history-container">
+      <h3>猜測歷史紀錄</h3>
+      <ul id="historyList"></ul>
+    </div>
+
+    <button id="restartBtn" class="restart-btn">重新開始遊戲</button>
+  </div>
+
+  <script>
+    let answer = "";
+    let attempts = 0;
+
+    window.onload = initGame;
+
+    function initGame() {
+      answer = generateAnswer();
+      attempts = 0;
+      document.getElementById("historyList").innerHTML = "";
+      
+      const msgEl = document.getElementById("message");
+      msgEl.innerText = "遊戲開始！請輸入數字。";
+      msgEl.classList.remove("success");
+      
+      const inputEl = document.getElementById("userGuess");
+      inputEl.value = "";
+      inputEl.disabled = false;
+      document.getElementById("submitBtn").disabled = false;
+      
+      console.log("答案是（除錯用）：", answer);
+    }
+
+    function generateAnswer() {
+      let digits = ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9"];
+      let result = "";
+      for (let i = 0; i < 3; i++) {
+        let randomIndex = Math.floor(Math.random() * digits.length);
+        result += digits[randomIndex];
+        digits.splice(randomIndex, 1);
+      }
+      return result;
+    }
+
+    function handleGuess() {
+      const inputEl = document.getElementById("userGuess");
+      const input = inputEl.value.trim();
+
+      if (!/^\d{3}$/.test(input)) {
+        alert("請輸入恰好 3 位數字！");
+        return;
+      }
+
+      if (new Set(input).size !== 3) {
+        alert("請輸入 3 位「不重複」的數字！");
+        return;
+      }
+
+      attempts++;
+
+      let a = 0;
+      let b = 0;
+      for (let i = 0; i < 3; i++) {
+        if (input[i] === answer[i]) {
+          a++;
+        } else if (answer.includes(input[i])) {
+          b++;
+        }
+      }
+
+      const resultText = `${a}A${b}B`;
+      const isWin = (a === 3);
+      addHistory(input, resultText, isWin);
+
+      const msgEl = document.getElementById("message");
+      if (isWin) {
+        msgEl.innerText = "🎉 恭喜答對！太棒了！";
+        msgEl.classList.add("success");
+        inputEl.disabled = true;
+        document.getElementById("submitBtn").disabled = true;
+      } else {
+        msgEl.innerText = `最新結果：${resultText}（已猜 ${attempts} 次）`;
+        alert(`猜錯囉！這次的結果是 ${resultText}，再試一次吧！`);
+      }
+
+      inputEl.value = "";
+      inputEl.focus();
+    }
+
+    function addHistory(guess, result, isWin) {
+      const ul = document.getElementById("historyList");
+      const li = document.createElement("li");
+      if (isWin) {
+        li.classList.add("win");
+      }
+      li.innerHTML = `<span>猜測：${guess}</span> <span class="badge">${result}</span>`;
+      ul.prepend(li);
+    }
+
+    document.getElementById("submitBtn").onclick = handleGuess;
+    document.getElementById("restartBtn").onclick = initGame;
+    document.getElementById("userGuess").addEventListener("keypress", function(event) {
+      if (event.key === "Enter") {
+        handleGuess();
+      }
+    });
+  </script>
+</body>
+</html>
