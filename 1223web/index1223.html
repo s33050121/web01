@@ -1,0 +1,745 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>聖誕老人潛行送禮 — 限時 2 分鐘收集 20 個禮物！</title>
+  <style>
+    :root {
+      --bg: #0b1628;
+      --gold: #ffd166;
+      --mint: #6efacc;
+      --danger: #ff5c77;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+
+    body {
+      height: 100vh;
+      overflow: hidden;
+      font-family: "Microsoft JhengHei", "PingFang TC", system-ui, sans-serif;
+      background: radial-gradient(circle at top, #173054 0%, var(--bg) 70%);
+      color: #f8fafc;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+    }
+
+    /* 背景窗外飄雪 */
+    #snowCanvas {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    /* 頂部膠囊 HUD */
+    .hud {
+      position: fixed;
+      top: 14px;
+      left: 16px;
+      right: 16px;
+      z-index: 20;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .group { display: flex; align-items: center; gap: 8px; }
+
+    .pill {
+      background: rgba(255, 255, 255, 0.11);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      backdrop-filter: blur(10px);
+      border-radius: 999px;
+      padding: 7px 14px;
+      font-size: 14px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .score-num {
+      font-size: 18px;
+      font-weight: 800;
+      color: var(--gold);
+      min-width: 28px;
+      text-align: right;
+    }
+
+    .gift-num {
+      font-size: 17px;
+      font-weight: 800;
+      color: var(--mint);
+    }
+
+    .time-num {
+      font-size: 17px;
+      font-weight: 800;
+      color: #fff;
+      font-variant-numeric: tabular-nums;
+      min-width: 48px;
+      text-align: center;
+    }
+    .time-num.urgent { color: var(--danger); animation: blink 0.6s infinite alternate; }
+    @keyframes blink { from { opacity: 1; } to { opacity: 0.45; } }
+
+    .countdown-bar {
+      background: rgba(9, 21, 41, 0.68);
+      border: 1px solid rgba(110, 250, 204, 0.35);
+      backdrop-filter: blur(10px);
+      border-radius: 16px;
+      padding: 6px 14px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-variant-numeric: tabular-nums;
+    }
+    .countdown-bar .label { font-size: 12px; color: var(--mint); font-weight: 700; }
+    .timer { display: flex; gap: 6px; font-size: 13px; }
+    .timer strong { font-size: 17px; color: #fff; }
+
+    .btn {
+      background: rgba(255, 255, 255, 0.12);
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      color: #fff;
+      padding: 7px 12px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform 0.15s ease, background 0.2s ease;
+    }
+    .btn:hover { background: rgba(255, 255, 255, 0.24); transform: translateY(-1px); }
+
+    /* 遊戲畫布容器 */
+    .stage-wrap {
+      position: relative;
+      z-index: 10;
+      margin-top: 42px;
+      border-radius: 16px;
+      padding: 10px;
+      background: rgba(15, 23, 42, 0.65);
+      border: 2px solid rgba(255, 255, 255, 0.18);
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55);
+    }
+
+    #gameCanvas {
+      display: block;
+      border-radius: 10px;
+      background: #2b2118;
+      cursor: crosshair;
+      max-width: 94vw;
+      max-height: 76vh;
+    }
+
+    /* 底部操作提示 */
+    .hint {
+      position: fixed;
+      bottom: 10px;
+      z-index: 20;
+      font-size: 13px;
+      color: #cbd5e1;
+      background: rgba(9, 21, 41, 0.68);
+      padding: 6px 16px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.15);
+    }
+
+    /* 遊戲結束 / 過關遮罩 */
+    .overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(9, 16, 30, 0.72);
+      backdrop-filter: blur(5px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 50;
+    }
+    .overlay.show { display: flex; }
+
+    .modal {
+      background: #132238;
+      border: 2px solid var(--danger);
+      border-radius: 20px;
+      padding: 28px 36px;
+      text-align: center;
+      box-shadow: 0 18px 48px rgba(0, 0, 0, 0.6);
+      max-width: 360px;
+    }
+    .modal.win { border-color: var(--mint); }
+    .modal h2 { font-size: 26px; color: var(--danger); margin-bottom: 10px; }
+    .modal.win h2 { color: var(--mint); }
+    .modal p { font-size: 15px; color: #e2e8f0; margin-bottom: 18px; line-height: 1.5; }
+    .modal .btn-primary {
+      background: linear-gradient(135deg, #ef4444, #f59e0b);
+      border: none;
+      color: #fff;
+      font-size: 15px;
+      font-weight: 800;
+      padding: 10px 26px;
+      border-radius: 999px;
+      cursor: pointer;
+    }
+    .modal.win .btn-primary {
+      background: linear-gradient(135deg, #10b981, #06b6d4);
+    }
+    .modal .btn-primary:hover { filter: brightness(1.1); }
+  </style>
+</head>
+<body>
+  <canvas id="snowCanvas"></canvas>
+
+  <!-- 頂部 HUD -->
+  <header class="hud">
+    <div class="group">
+      <div class="pill">
+        <span>禮物</span>
+        <span class="gift-num" id="giftCountEl">0 / 20</span>
+      </div>
+      <div class="pill">
+        <span>限時</span>
+        <span class="time-num" id="gameTimeEl">02:00</span>
+      </div>
+      <div class="pill">
+        <span>得分</span>
+        <span class="score-num" id="scoreEl">0</span>
+      </div>
+      <div class="pill">
+        <span>最佳</span>
+        <strong id="bestEl">0</strong>
+      </div>
+    </div>
+
+    <div class="countdown-bar">
+      <span class="label">🎄 距離聖誕節</span>
+      <div class="timer">
+        <span><strong id="dEl">00</strong>天</span>
+        <span><strong id="hEl">00</strong>時</span>
+        <span><strong id="mEl">00</strong>分</span>
+        <span><strong id="sEl">00</strong>秒</span>
+      </div>
+    </div>
+
+    <div class="group">
+      <button class="btn" id="modeBtn">操控：鍵盤 + 滑鼠</button>
+      <button class="btn" id="restartBtn">↺ 重新開始</button>
+    </div>
+  </header>
+
+  <!-- 室內潛行主畫面（1040 x 620） -->
+  <main class="stage-wrap">
+    <canvas id="gameCanvas" width="1040" height="620"></canvas>
+  </main>
+
+  <div class="hint" id="hintText">
+    地上有 <b>20 個禮物</b>，在 <b>2 分鐘</b> 內全部收走就會開啟右側出口！
+  </div>
+
+  <!-- 結束 / 勝利畫面 -->
+  <div class="overlay" id="endOverlay">
+    <div class="modal" id="endModal">
+      <h2 id="endTitle">🚨 被發現了！</h2>
+      <p id="resultText">你在客廳被家人的手電筒照到了！</p>
+      <button class="btn-primary" id="tryAgainBtn">再試一次</button>
+    </div>
+  </div>
+
+  <script>
+    // ========= 1. 聖誕倒數計時器 =========
+    const dEl = document.getElementById('dEl');
+    const hEl = document.getElementById('hEl');
+    const mEl = document.getElementById('mEl');
+    const sEl = document.getElementById('sEl');
+
+    function updateCountdown() {
+      const now = new Date();
+      let target = new Date(now.getFullYear(), 11, 25, 0, 0, 0);
+      if (now >= target) target = new Date(now.getFullYear() + 1, 11, 25, 0, 0, 0);
+      const diff = target - now;
+      dEl.textContent = String(Math.floor(diff / 86400000)).padStart(2, '0');
+      hEl.textContent = String(Math.floor((diff / 3600000) % 24)).padStart(2, '0');
+      mEl.textContent = String(Math.floor((diff / 60000) % 60)).padStart(2, '0');
+      sEl.textContent = String(Math.floor((diff / 1000) % 60)).padStart(2, '0');
+    }
+    updateCountdown();
+    setInterval(updateCountdown, 1000);
+
+    // ========= 2. 背景下雪動畫 =========
+    const snowCanvas = document.getElementById('snowCanvas');
+    const sCtx = snowCanvas.getContext('2d');
+    let SW = snowCanvas.width = window.innerWidth;
+    let SH = snowCanvas.height = window.innerHeight;
+    window.addEventListener('resize', () => {
+      SW = snowCanvas.width = window.innerWidth;
+      SH = snowCanvas.height = window.innerHeight;
+    });
+
+    const flakes = Array.from({ length: 75 }, () => ({
+      x: Math.random() * SW,
+      y: Math.random() * SH,
+      r: Math.random() * 2.4 + 1,
+      vy: Math.random() * 0.9 + 0.3,
+      vx: Math.random() * 0.5 - 0.25
+    }));
+
+    function drawSnow() {
+      sCtx.clearRect(0, 0, SW, SH);
+      sCtx.fillStyle = 'rgba(255,255,255,0.65)';
+      for (const f of flakes) {
+        f.y += f.vy;
+        f.x += f.vx;
+        if (f.y > SH) { f.y = -4; f.x = Math.random() * SW; }
+        if (f.x > SW) f.x = 0;
+        if (f.x < 0) f.x = SW;
+        sCtx.beginPath();
+        sCtx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+        sCtx.fill();
+      }
+      requestAnimationFrame(drawSnow);
+    }
+    drawSnow();
+
+    // ========= 3. 遊戲核心：室內潛行 + 隨機快慢 + 20個禮物開局全放地上 + 限時2分鐘 =========
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    const W = canvas.width;
+    const H = canvas.height;
+    const TARGET_GIFTS = 20;
+    const TIME_LIMIT = 120; // 2 分鐘 = 120 秒
+
+    const giftCountEl = document.getElementById('giftCountEl');
+    const gameTimeEl = document.getElementById('gameTimeEl');
+    const scoreEl = document.getElementById('scoreEl');
+    const bestEl = document.getElementById('bestEl');
+    const hintText = document.getElementById('hintText');
+    const endOverlay = document.getElementById('endOverlay');
+    const endModal = document.getElementById('endModal');
+    const endTitle = document.getElementById('endTitle');
+    const resultText = document.getElementById('resultText');
+
+    let score = 0;
+    let giftCount = 0;
+    let timeLeft = TIME_LIMIT;
+    let timerInterval = null;
+    let exitOpen = false;
+    let best = Number(localStorage.getItem('xmas_light_best') || 0);
+    let gameEnded = false;
+    let useMouse = true;
+    bestEl.textContent = best;
+
+    // 出口位置（右側牆壁中央）
+    const exitDoor = { x: W - 26, y: H / 2 - 52, w: 26, h: 104 };
+
+    // 聖誕老人
+    const santa = { x: 70, y: H / 2, r: 16, speed: 4.0 };
+
+    // 鍵盤與滑鼠操控
+    const keys = {};
+    window.addEventListener('keydown', (e) => { keys[e.key.toLowerCase()] = true; });
+    window.addEventListener('keyup', (e) => { keys[e.key.toLowerCase()] = false; });
+
+    let mouseTarget = null;
+    canvas.addEventListener('mousemove', (e) => {
+      if (!useMouse || gameEnded) return;
+      const rect = canvas.getBoundingClientRect();
+      mouseTarget = {
+        x: (e.clientX - rect.left) * (W / rect.width),
+        y: (e.clientY - rect.top) * (H / rect.height)
+      };
+    });
+    canvas.addEventListener('mouseleave', () => { mouseTarget = null; });
+
+    // 家具障礙物
+    const obstacles = [
+      { x: 210, y: 110, w: 150, h: 74, color: '#5b3a29', label: '沙發' },
+      { x: 670, y: 410, w: 170, h: 86, color: '#4a3222', label: '餐桌' },
+      { x: 480, y: 265, w: 82, h: 82, color: '#14532d', label: '🎄' }
+    ];
+
+    // 家裡的巡邏成員（有時快有時慢）
+    let guards = [];
+    function resetGuards() {
+      guards = [
+        {
+          x: 280, y: 500, r: 15, speed: 0.9, minSpeed: 0.55, maxSpeed: 2.3, speedTimer: 90, isFast: false,
+          angle: 0, coneLen: 150, coneSpread: Math.PI / 5.2,
+          color: '#38bdf8', name: '爸爸',
+          path: [{ x: 180, y: 500 }, { x: 540, y: 500 }, { x: 540, y: 410 }, { x: 180, y: 410 }],
+          wp: 1
+        },
+        {
+          x: 680, y: 120, r: 15, speed: 1.0, minSpeed: 0.65, maxSpeed: 2.5, speedTimer: 120, isFast: false,
+          angle: Math.PI, coneLen: 145, coneSpread: Math.PI / 5.5,
+          color: '#f472b6', name: '媽媽',
+          path: [{ x: 520, y: 115 }, { x: 880, y: 115 }, { x: 880, y: 260 }, { x: 520, y: 260 }],
+          wp: 1
+        },
+        {
+          x: 920, y: 480, r: 13, speed: 1.2, minSpeed: 0.7, maxSpeed: 2.8, speedTimer: 75, isFast: false,
+          angle: -Math.PI / 2, coneLen: 130, coneSpread: Math.PI / 6,
+          color: '#fb923c', name: '弟弟',
+          path: [{ x: 920, y: 520 }, { x: 920, y: 190 }],
+          wp: 1
+        }
+      ];
+    }
+
+    // 3 種禮物
+    const GIFT_TYPES = [
+      { icon: '🧦', points: 10, color: '#6efacc', weight: 45 },
+      { icon: '🎁', points: 25, color: '#fb7185', weight: 35 },
+      { icon: '🌟', points: 50, color: '#ffd166', weight: 20 }
+    ];
+
+    let gifts = [];
+    function pickGiftType() {
+      const total = GIFT_TYPES.reduce((s, g) => s + g.weight, 0);
+      let r = Math.random() * total;
+      for (const g of GIFT_TYPES) {
+        if ((r -= g.weight) <= 0) return g;
+      }
+      return GIFT_TYPES[0];
+    }
+
+    function collidesObstacle(x, y, r) {
+      for (const o of obstacles) {
+        const cx = Math.max(o.x, Math.min(x, o.x + o.w));
+        const cy = Math.max(o.y, Math.min(y, o.y + o.h));
+        if (Math.hypot(x - cx, y - cy) < r) return true;
+      }
+      return false;
+    }
+
+    function spawnGift() {
+      let tries = 0;
+      while (tries++ < 200) {
+        const x = Math.random() * (W - 140) + 60;
+        const y = Math.random() * (H - 110) + 55;
+        if (collidesObstacle(x, y, 26)) continue;
+        // 避開聖誕老人起點，避免一開局就重疊吃到
+        if (Math.hypot(x - santa.x, y - santa.y) < 75) continue;
+        // 避免禮物彼此重疊
+        const tooClose = gifts.some(g => Math.hypot(x - g.x, y - g.y) < 52);
+        if (tooClose) continue;
+
+        gifts.push({ ...pickGiftType(), x, y, r: 16, pulse: Math.random() * 6 });
+        return;
+      }
+      // 萬一空間太滿，放寬距離限制補齊
+      while (tries++ < 300) {
+        const x = Math.random() * (W - 140) + 60;
+        const y = Math.random() * (H - 110) + 55;
+        if (!collidesObstacle(x, y, 24)) {
+          gifts.push({ ...pickGiftType(), x, y, r: 16, pulse: Math.random() * 6 });
+          return;
+        }
+      }
+    }
+
+    function isInLightCone(guard, px, py) {
+      const dx = px - guard.x;
+      const dy = py - guard.y;
+      const dist = Math.hypot(dx, dy);
+      if (dist > guard.coneLen) return false;
+      let diff = Math.atan2(dy, dx) - guard.angle;
+      while (diff > Math.PI) diff -= Math.PI * 2;
+      while (diff < -Math.PI) diff += Math.PI * 2;
+      return Math.abs(diff) <= guard.coneSpread;
+    }
+
+    function renderGameTime() {
+      const m = Math.floor(timeLeft / 60);
+      const s = timeLeft % 60;
+      gameTimeEl.textContent = `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+      gameTimeEl.classList.toggle('urgent', timeLeft <= 20);
+    }
+
+    function startTimer() {
+      clearInterval(timerInterval);
+      timeLeft = TIME_LIMIT;
+      renderGameTime();
+      timerInterval = setInterval(() => {
+        if (gameEnded) return;
+        timeLeft -= 1;
+        renderGameTime();
+        if (timeLeft <= 0) {
+          timeLeft = 0;
+          renderGameTime();
+          finishGame(false, `⏰ 時間到了！收集禮物：${giftCount} / ${TARGET_GIFTS}，得分：${score}`, '⏰ 時間到！');
+        }
+      }, 1000);
+    }
+
+    function resetGame() {
+      score = 0;
+      giftCount = 0;
+      exitOpen = false;
+      gameEnded = false;
+      scoreEl.textContent = score;
+      giftCountEl.textContent = `0 / ${TARGET_GIFTS}`;
+      hintText.innerHTML = `地上有 <b>${TARGET_GIFTS} 個禮物</b>，在 <b>2 分鐘</b> 內全部收走就會開啟右側出口！`;
+      endOverlay.classList.remove('show');
+      endModal.classList.remove('win');
+      santa.x = 70;
+      santa.y = H / 2;
+      mouseTarget = null;
+      resetGuards();
+      gifts = [];
+      // 剛開始就把 20 個禮物全部放地上
+      for (let i = 0; i < TARGET_GIFTS; i++) spawnGift();
+      startTimer();
+    }
+
+    function finishGame(isWin, message, customTitle = null) {
+      if (gameEnded) return;
+      gameEnded = true;
+      clearInterval(timerInterval);
+      if (score > best) {
+        best = score;
+        bestEl.textContent = best;
+        localStorage.setItem('xmas_light_best', String(best));
+      }
+      if (isWin) {
+        endModal.classList.add('win');
+        endTitle.textContent = customTitle || '🎉 成功逃脫！';
+      } else {
+        endModal.classList.remove('win');
+        endTitle.textContent = customTitle || '🚨 被發現了！';
+      }
+      resultText.textContent = message;
+      endOverlay.classList.add('show');
+    }
+
+    function update() {
+      if (gameEnded) return;
+
+      // 移動聖誕老人
+      let vx = 0, vy = 0;
+      if (keys['arrowup'] || keys['w']) vy -= 1;
+      if (keys['arrowdown'] || keys['s']) vy += 1;
+      if (keys['arrowleft'] || keys['a']) vx -= 1;
+      if (keys['arrowright'] || keys['d']) vx += 1;
+
+      if (vx !== 0 || vy !== 0) {
+        const len = Math.hypot(vx, vy);
+        vx = (vx / len) * santa.speed;
+        vy = (vy / len) * santa.speed;
+      } else if (useMouse && mouseTarget) {
+        const dx = mouseTarget.x - santa.x;
+        const dy = mouseTarget.y - santa.y;
+        const dist = Math.hypot(dx, dy);
+        if (dist > 6) {
+          vx = (dx / dist) * Math.min(santa.speed, dist * 0.25);
+          vy = (dy / dist) * Math.min(santa.speed, dist * 0.25);
+        }
+      }
+
+      const nextX = Math.max(24, Math.min(W - 24, santa.x + vx));
+      const nextY = Math.max(24, Math.min(H - 24, santa.y + vy));
+      if (!collidesObstacle(nextX, santa.y, santa.r)) santa.x = nextX;
+      if (!collidesObstacle(santa.x, nextY, santa.r)) santa.y = nextY;
+
+      // 收集地上的禮物（不再生產新的）
+      for (let i = gifts.length - 1; i >= 0; i--) {
+        const g = gifts[i];
+        g.pulse += 0.08;
+        if (Math.hypot(santa.x - g.x, santa.y - g.y) < santa.r + g.r) {
+          score += g.points;
+          giftCount += 1;
+          scoreEl.textContent = score;
+          giftCountEl.textContent = `${giftCount} / ${TARGET_GIFTS}`;
+          gifts.splice(i, 1);
+
+          if (!exitOpen && giftCount >= TARGET_GIFTS) {
+            exitOpen = true;
+            hintText.innerHTML = `<b style="color:#6efacc;">🚪 出口已開啟！快往右側綠色門逃出去！</b>`;
+          }
+        }
+      }
+
+      // 若出口開啟，判斷聖誕老人是否逃出
+      if (exitOpen) {
+        const inExitX = santa.x + santa.r >= exitDoor.x;
+        const inExitY = santa.y >= exitDoor.y && santa.y <= exitDoor.y + exitDoor.h;
+        if (inExitX && inExitY) {
+          const used = TIME_LIMIT - timeLeft;
+          finishGame(true, `太強了！你在 ${used} 秒內偷完 ${giftCount} 個禮物並成功逃出，總分：${score}！`);
+          return;
+        }
+      }
+
+      // 移動家人（有時快有時慢） & 碰撞燈偵測
+      for (const gd of guards) {
+        gd.speedTimer -= 1;
+        if (gd.speedTimer <= 0) {
+          gd.isFast = Math.random() < 0.42;
+          gd.speed = gd.isFast
+            ? gd.maxSpeed * (0.85 + Math.random() * 0.25)
+            : gd.minSpeed * (0.85 + Math.random() * 0.35);
+          gd.speedTimer = gd.isFast ? 70 + Math.floor(Math.random() * 60) : 95 + Math.floor(Math.random() * 90);
+        }
+
+        const target = gd.path[gd.wp];
+        const dx = target.x - gd.x;
+        const dy = target.y - gd.y;
+        const dist = Math.hypot(dx, dy);
+
+        if (dist < 4) {
+          gd.wp = (gd.wp + 1) % gd.path.length;
+        } else {
+          gd.x += (dx / dist) * gd.speed;
+          gd.y += (dy / dist) * gd.speed;
+          gd.angle = Math.atan2(dy, dx);
+        }
+
+        if (isInLightCone(gd, santa.x, santa.y)) {
+          finishGame(false, `你在客廳被「${gd.name}」的手電筒照到了！收集禮物：${giftCount} / ${TARGET_GIFTS}，得分：${score}`);
+        }
+      }
+    }
+
+    function draw() {
+      // 木質地板
+      ctx.fillStyle = '#2d2219';
+      ctx.fillRect(0, 0, W, H);
+      ctx.strokeStyle = 'rgba(255,255,255,0.04)';
+      ctx.lineWidth = 1;
+      for (let x = 0; x < W; x += 40) {
+        ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke();
+      }
+      for (let y = 0; y < H; y += 40) {
+        ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke();
+      }
+
+      // 牆壁外框
+      ctx.strokeStyle = '#6b4c35';
+      ctx.lineWidth = 10;
+      ctx.strokeRect(5, 5, W - 10, H - 10);
+
+      // 畫出口門
+      if (exitOpen) {
+        ctx.fillStyle = 'rgba(110, 250, 204, 0.32)';
+        ctx.fillRect(exitDoor.x - 16, exitDoor.y - 6, exitDoor.w + 16, exitDoor.h + 12);
+        ctx.fillStyle = '#10b981';
+        ctx.fillRect(exitDoor.x, exitDoor.y, exitDoor.w, exitDoor.h);
+        ctx.fillStyle = '#fff';
+        ctx.font = 'bold 14px Microsoft JhengHei';
+        ctx.textAlign = 'center';
+        ctx.fillText('出口', exitDoor.x - 24, exitDoor.y + exitDoor.h / 2 + 5);
+      } else {
+        ctx.fillStyle = '#475569';
+        ctx.fillRect(exitDoor.x + 8, exitDoor.y, exitDoor.w - 8, exitDoor.h);
+        ctx.fillStyle = '#cbd5e1';
+        ctx.font = '14px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('🔒', exitDoor.x - 10, exitDoor.y + exitDoor.h / 2 + 5);
+      }
+
+      // 畫手電筒碰撞燈
+      for (const gd of guards) {
+        const grad = ctx.createRadialGradient(gd.x, gd.y, 8, gd.x, gd.y, gd.coneLen);
+        grad.addColorStop(0, gd.isFast ? 'rgba(255, 160, 120, 0.58)' : 'rgba(255, 240, 120, 0.52)');
+        grad.addColorStop(1, 'rgba(255, 220, 80, 0.03)');
+
+        ctx.beginPath();
+        ctx.moveTo(gd.x, gd.y);
+        ctx.arc(gd.x, gd.y, gd.coneLen, gd.angle - gd.coneSpread, gd.angle + gd.coneSpread);
+        ctx.closePath();
+        ctx.fillStyle = grad;
+        ctx.fill();
+        ctx.strokeStyle = gd.isFast ? 'rgba(255, 130, 100, 0.55)' : 'rgba(255, 230, 100, 0.35)';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+      }
+
+      // 畫家具障礙物
+      for (const o of obstacles) {
+        ctx.fillStyle = o.color;
+        ctx.beginPath();
+        ctx.roundRect(o.x, o.y, o.w, o.h, 10);
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(255,255,255,0.16)';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        ctx.fillStyle = '#f8fafc';
+        ctx.font = o.label === '🎄' ? '38px sans-serif' : 'bold 15px Microsoft JhengHei';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(o.label, o.x + o.w / 2, o.y + o.h / 2);
+      }
+
+      // 畫禮物目標
+      for (const g of gifts) {
+        const scale = 1 + Math.sin(g.pulse) * 0.1;
+        ctx.save();
+        ctx.translate(g.x, g.y);
+        ctx.scale(scale, scale);
+        ctx.beginPath();
+        ctx.arc(0, 0, g.r + 3, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(255,255,255,0.12)';
+        ctx.fill();
+        ctx.strokeStyle = g.color;
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        ctx.font = '22px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(g.icon, 0, 1);
+        ctx.restore();
+      }
+
+      // 畫家裡的人
+      for (const gd of guards) {
+        ctx.beginPath();
+        ctx.arc(gd.x, gd.y, gd.r, 0, Math.PI * 2);
+        ctx.fillStyle = gd.color;
+        ctx.fill();
+        ctx.strokeStyle = gd.isFast ? '#ffd166' : '#fff';
+        ctx.lineWidth = gd.isFast ? 3 : 2;
+        ctx.stroke();
+
+        ctx.font = 'bold 11px Microsoft JhengHei';
+        ctx.fillStyle = gd.isFast ? '#ffd166' : '#fff';
+        ctx.textAlign = 'center';
+        ctx.fillText(gd.isFast ? `${gd.name}⚡` : gd.name, gd.x, gd.y - 21);
+      }
+
+      // 畫聖誕老人
+      ctx.beginPath();
+      ctx.arc(santa.x, santa.y, santa.r, 0, Math.PI * 2);
+      ctx.fillStyle = '#e63946';
+      ctx.fill();
+      ctx.strokeStyle = '#fff';
+      ctx.lineWidth = 3;
+      ctx.stroke();
+      ctx.font = '20px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('🎅', santa.x, santa.y + 1);
+    }
+
+    function loop() {
+      update();
+      draw();
+      requestAnimationFrame(loop);
+    }
+
+    document.getElementById('restartBtn').addEventListener('click', resetGame);
+    document.getElementById('tryAgainBtn').addEventListener('click', resetGame);
+    document.getElementById('modeBtn').addEventListener('click', (e) => {
+      useMouse = !useMouse;
+      e.target.textContent = useMouse ? '操控：鍵盤 + 滑鼠' : '操控：僅限鍵盤';
+    });
+
+    resetGame();
+    loop();
+  </script>
+</body>
+</html>
